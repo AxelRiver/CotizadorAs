@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador</title>
+<meta name="theme-color" content="#2F5496">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--azul:#2F5496;--borde:#cfd6e4;--fondo:#f3f5fa}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--fondo);color:#1b1f2a;padding-bottom:90px}
+header{background:var(--azul);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:20px}
+.wrap{padding:12px 16px}
+.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.fila label{font-size:13px;color:#445}
+input,textarea,button{font:inherit}
+input[type=text],textarea{border:1px solid var(--borde);border-radius:6px;padding:7px 8px;background:#fff;color:#1b1f2a}
+#link{flex:1;min-width:220px}
+button{border:0;border-radius:6px;padding:8px 14px;background:var(--azul);color:#fff;cursor:pointer}
+button.sec{background:#e6eaf4;color:#1b1f2a}
+button.peligro{background:#fbe9e9;color:#9a1b1b}
+button.grande{padding:13px 10px;font-size:16px;flex:1}
+.ayuda{font-size:12.5px;color:#556;margin:0 0 8px}
+.tabla{overflow-x:scroll;background:#fff;border:1px solid var(--borde);border-radius:8px}
+table{border-collapse:collapse;min-width:1250px;width:100%}
+th{background:var(--azul);color:#fff;padding:8px;font-size:13px;text-align:center;white-space:nowrap}
+td{border-top:1px solid var(--borde);padding:6px;vertical-align:middle}
+td.c{text-align:center;width:36px}
+td textarea{width:100%;min-height:84px;resize:vertical}
+td input[type=text]{width:100%}
+td.foto{width:150px;text-align:center;outline:none}
+td.foto img{max-width:110px;max-height:110px;display:block;margin:0 auto 4px}
+.vacio{height:70px;display:flex;align-items:center;justify-content:center;color:#889;font-size:12px;border:1px dashed var(--borde);border-radius:6px;margin-bottom:4px}
+.fbtn{display:flex;gap:4px;justify-content:center}
+.fbtn button{padding:4px 8px;font-size:12px}
+td.foto small{display:block;color:#889;font-size:11px;margin-top:3px}
+tr.activa td{background:#f2f6ff}
+td.sub{text-align:right;white-space:nowrap;font-weight:600;width:120px}
+.celdalink{display:flex;gap:4px}
+.celdalink button{padding:6px 9px}
+.totales{text-align:right;margin:12px 2px;font-size:15px;line-height:1.7}
+.pie{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borde);display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+#areaImp{display:none}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff;padding:0}
+  body>*:not(#areaImp){display:none!important}
+  #areaImp{display:block}
+  #areaImp table{min-width:0;border-collapse:collapse;width:100%}
+  #areaImp th,#areaImp td{border:1px solid #999;padding:6px;font-size:12px}
+  #areaImp th{background:#2F5496;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #areaImp td.f{width:100px;text-align:center}
+  #areaImp td.f img{max-width:90px;max-height:90px}
+  #areaImp td.n{text-align:right;white-space:nowrap}
+  #areaImp tr{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h1>Cotizador</h1><button class="sec" id="btnInstalar" style="display:none">Instalar app</button></header>
+<div class="wrap">
+  <div class="fila">
+    <label>Cliente <input type="text" id="cliente" size="24"></label>
+    <label>Moneda <input type="text" id="moneda" value="$" size="3"></label>
+    <label>IVA % <input type="text" id="iva" value="0" size="5" inputmode="decimal"></label>
+    <button class="peligro" id="btnNueva" style="margin-left:auto">Nueva cotización</button>
+  </div>
+  <div class="fila">
+    <input type="text" id="link" placeholder="Pega aquí el link del producto">
+    <button id="btnAgregar">Agregar</button>
+  </div>
+  <p class="ayuda">Tip: abre el link con el botón ↗, copia nombre, descripción y costo. Para la foto: clic derecho sobre la imagen de la tienda → «Copiar imagen», haz clic en la celda Foto de la fila y pega con Ctrl+V. También puedes subir un archivo o usar un link de imagen. Todo es editable y se guarda solo.</p>
+
+  <div class="tabla">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Foto</th><th>Producto</th><th>Descripción</th><th>Costo</th><th>Cant.</th><th>Subtotal</th><th>Link</th><th></th>
+      </tr></thead>
+      <tbody id="cuerpo"></tbody>
+    </table>
+  </div>
+  <div class="totales" id="totales"></div>
+</div>
+
+<div class="pie">
+  <button class="grande" id="btnExcel">Crear archivo Excel</button>
+  <button class="grande" id="btnImp">Imprimir tabla</button>
+</div>
+
+<div id="areaImp"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+const KEY = 'cotizador_html_v1';
+let filas = [];
+let activa = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => new Intl.NumberFormat('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n || 0);
+
+function aNum(t) {
+  t = String(t == null ? '' : t).replace(/[^\d.,]/g, '');
+  if (!t) return 0;
+  if (t.includes(',') && t.includes('.')) {
+    t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  } else if (t.includes(',')) {
+    const p = t.split(',');
+    t = p[p.length - 1].length <= 2 ? t.replace(',', '.') : t.replace(/,/g, '');
+  }
+  const n = parseFloat(t);
+  return isNaN(n) ? 0 : n;
+}
+
+function guardar() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({
+      filas, cliente: $('#cliente').value, moneda: $('#moneda').value, iva: $('#iva').value
+    }));
+  } catch (e) {}
+}
+function cargar() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d) {
+      filas = d.filas || [];
+      $('#cliente').value = d.cliente || '';
+      $('#moneda').value = d.moneda || '$';
+      $('#iva').value = d.iva || '0';
+    }
+  } catch (e) {}
+}
+
+function totales() {
+  const sub = filas.reduce((a, f) => a + f.costo * f.cant, 0);
+  const iva = aNum($('#iva').value);
+  const imp = sub * iva / 100;
+  return {sub, iva, imp, tot: sub + imp, m: $('#moneda').value};
+}
+function pintarTotales() {
+  const t = totales();
+  $('#totales').innerHTML = `Subtotal: ${esc(t.m)}${fmt(t.sub)} &nbsp; IVA (${t.iva}%): ${esc(t.m)}${fmt(t.imp)}<br><b style="font-size:18px">TOTAL: ${esc(t.m)}${fmt(t.tot)}</b>`;
+}
+
+function render() {
+  const tb = $('#cuerpo');
+  tb.innerHTML = '';
+  filas.forEach((f, i) => {
+    const tr = document.createElement('tr');
+    tr.dataset.id = f.id;
+    if (f.id === activa) tr.className = 'activa';
+    tr.innerHTML = `
+      <td class="c">${i + 1}</td>
+      <td class="foto" tabindex="0">
+        ${f.foto ? `<img src="${f.foto}" alt="">` : '<div class="vacio">Sin foto</div>'}
+        <div class="fbtn"><button class="sec" data-a="arch">Archivo</button><button class="sec" data-a="url">Link</button></div>
+        <small>Clic aquí y Ctrl+V para pegar</small>
+      </td>
+      <td><textarea data-k="nombre"></textarea></td>
+      <td><textarea data-k="desc"></textarea></td>
+      <td><input type="text" data-k="costo" inputmode="decimal" size="9"></td>
+      <td><input type="text" data-k="cant" inputmode="decimal" size="5"></td>
+      <td class="sub"></td>
+      <td><div class="celdalink"><input type="text" data-k="url" size="40"><button class="sec" data-a="abrir" title="Abrir link">↗</button></div></td>
+      <td><button class="peligro" data-a="del" title="Eliminar fila">✕</button></td>`;
+    tr.querySelector('[data-k=nombre]').value = f.nombre;
+    tr.querySelector('[data-k=desc]').value = f.desc;
+    tr.querySelector('[data-k=costo]').value = f.costo ? String(f.costo) : '';
+    tr.querySelector('[data-k=cant]').value = String(f.cant);
+    tr.querySelector('[data-k=url]').value = f.url;
+    tr.querySelector('.sub').textContent = $('#moneda').value + fmt(f.costo * f.cant);
+    tb.appendChild(tr);
+  });
+  pintarTotales();
+}
+
+function marcarActiva(tr) {
+  if (!tr) return;
+  activa = Number(tr.dataset.id);
+  document.querySelectorAll('#cuerpo tr').forEach(r => r.classList.toggle('activa', r === tr));
+}
+
+function agregar() {
+  let url = $('#link').value.trim();
+  if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+  const f = {id: Date.now() + Math.floor(Math.random() * 1000), nombre: '', desc: '', costo: 0, cant: 1, url, foto: null, fw: 1, fh: 1, externa: false};
+  filas.push(f);
+  activa = f.id;
+  $('#link').value = '';
+  render();
+  guardar();
+  const tr = document.querySelector(`#cuerpo tr[data-id="${f.id}"]`);
+  if (tr) {
+    tr.scrollIntoView({block: 'center', behavior: 'smooth'});
+    tr.querySelector('[data-k=nombre]').focus({preventScroll: true});
+  }
+}
+
+// ---- fotos
+function aMiniatura(src, cors, cb) {
+  const img = new Image();
+  if (cors) img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const max = 160;
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * s));
+    const h = Math.max(1, Math.round(img.naturalHeight * s));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, w, h);
+    x.drawImage(img, 0, 0, w, h);
+    try { cb(c.toDataURL('image/jpeg', 0.85), w, h); } catch (e) { cb(null); }
+  };
+  img.onerror = () => cb(null);
+  img.src = src;
+}
+
+function ponerFoto(id, data, w, h, externa) {
+  const f = filas.find(x => x.id === id);
+  if (!f) return;
+  f.foto = data; f.fw = w || 1; f.fh = h || 1; f.externa = !!externa;
+  activa = id;
+  render(); guardar();
+}
+
+function fotoDesdeArchivo(id, file) {
+  const u = URL.createObjectURL(file);
+  aMiniatura(u, false, (d, w, h) => {
+    URL.revokeObjectURL(u);
+    if (!d) return alert('No pude leer esa imagen.');
+    ponerFoto(id, d, w, h, false);
+  });
+}
+
+function fotoDesdeUrl(id) {
+  const u = (prompt('Pega el link de la imagen (clic derecho en la foto → Copiar dirección de imagen):') || '').trim();
+  if (!u) return;
+  aMiniatura(u, true, (d, w, h) => {
+    if (d) return ponerFoto(id, d, w, h, false);
+    // la tienda no permite copiarla: se muestra e imprime, pero no entra al Excel
+    const test = new Image();
+    test.onload = () => {
+      ponerFoto(id, u, test.naturalWidth, test.naturalHeight, true);
+      alert('La foto se verá e imprimirá, pero la tienda no permite meterla dentro del Excel. Para que vaya en el Excel, cópiala (clic derecho → Copiar imagen) y pégala con Ctrl+V en la celda Foto.');
+    };
+    test.onerror = () => alert('No pude cargar esa imagen. Revisa el link.');
+    test.src = u;
+  });
+}
+
+document.addEventListener('paste', e => {
+  if (!activa || !e.clipboardData) return;
+  for (const it of e.clipboardData.items) {
+    if (it.type.startsWith('image/')) {
+      e.preventDefault();
+      fotoDesdeArchivo(activa, it.getAsFile());
+      return;
+    }
+  }
+});
+
+// ---- eventos de la tabla
+const cuerpo = $('#cuerpo');
+cuerpo.addEventListener('input', e => {
+  const k = e.target.dataset.k;
+  if (!k) return;
+  const tr = e.target.closest('tr');
+  const f = filas.find(x => x.id === Number(tr.dataset.id));
+  if (!f) return;
+  if (k === 'costo' || k === 'cant') f[k] = aNum(e.target.value);
+  else f[k] = e.target.value;
+  tr.querySelector('.sub').textContent = $('#moneda').value + fmt(f.costo * f.cant);
+  pintarTotales();
+  guardar();
+});
+cuerpo.addEventListener('focusin', e => marcarActiva(e.target.closest('tr')));
+cuerpo.addEventListener('click', e => {
+  const tr = e.target.closest('tr');
+  marcarActiva(tr);
+  const a = e.target.dataset.a;
+  if (!a || !tr) return;
+  const id = Number(tr.dataset.id);
+  const f = filas.find(x => x.id === id);
+  if (a === 'arch') {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => { if (inp.files[0]) fotoDesdeArchivo(id, inp.files[0]); };
+    inp.click();
+  } else if (a === 'url') {
+    fotoDesdeUrl(id);
+  } else if (a === 'abrir') {
+    let u = (f.url || '').trim();
+    if (!u) return alert('Esta fila no tiene link.');
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    window.open(u, '_blank', 'noopener');
+  } else if (a === 'del') {
+    if (!confirm('¿Eliminar esta fila?')) return;
+    filas = filas.filter(x => x.id !== id);
+    if (activa === id) activa = null;
+    render(); guardar();
+  }
+});
+
+$('#btnAgregar').addEventListener('click', agregar);
+$('#link').addEventListener('keydown', e => { if (e.key === 'Enter') agregar(); });
+['#cliente', '#moneda', '#iva'].forEach(s => $(s).addEventListener('input', () => {
+  document.querySelectorAll('#cuerpo tr').forEach(tr => {
+    const f = filas.find(x => x.id === Number(tr.dataset.id));
+    if (f) tr.querySelector('.sub').textContent = $('#moneda').value + fmt(f.costo * f.cant);
+  });
+  pintarTotales(); guardar();
+}));
+$('#btnNueva').addEventListener('click', () => {
+  if (!filas.length || confirm('¿Borrar toda la cotización actual y empezar una nueva?')) {
+    filas = []; activa = null; $('#cliente').value = '';
+    render(); guardar();
+  }
+});
+
+// ---- imprimir
+function imprimir() {
+  if (!filas.length) return alert('Agrega al menos un producto.');
+  const t = totales();
+  const cli = $('#cliente').value.trim();
+  const rows = filas.map((f, i) => `<tr>
+    <td>${i + 1}</td>
+    <td class="f">${f.foto ? `<img src="${f.foto}" alt="">` : '—'}</td>
+    <td><b>${esc(f.nombre)}</b></td>
+    <td>${esc(f.desc).replace(/\n/g, '<br>')}</td>
+    <td class="n">${f.cant}</td>
+    <td class="n">${esc(t.m)}${fmt(f.costo)}</td>
+    <td class="n">${esc(t.m)}${fmt(f.costo * f.cant)}</td></tr>`).join('');
+  $('#areaImp').innerHTML = `
+    <h1 style="margin:0 0 4px;font-family:Arial,sans-serif">Cotización</h1>
+    <div style="font-family:Arial,sans-serif;font-size:13px">Fecha: ${new Date().toLocaleDateString('es-MX')}${cli ? ' &nbsp;|&nbsp; Cliente: ' + esc(cli) : ''}</div>
+    <table style="margin-top:12px;font-family:Arial,sans-serif">
+      <tr><th>#</th><th>Foto</th><th>Producto</th><th>Descripción</th><th>Cant.</th><th>Costo unit.</th><th>Subtotal</th></tr>
+      ${rows}
+    </table>
+    <div style="text-align:right;margin-top:12px;font:14px/1.6 Arial,sans-serif">Subtotal: ${esc(t.m)}${fmt(t.sub)}<br>IVA (${t.iva}%): ${esc(t.m)}${fmt(t.imp)}<br><b>TOTAL: ${esc(t.m)}${fmt(t.tot)}</b></div>`;
+  window.print();
+}
+
+// ---- Excel
+async function excel() {
+  if (!filas.length) return alert('Agrega al menos un producto.');
+  if (typeof ExcelJS === 'undefined') return alert('Para crear el Excel necesitas internet (se descarga una librería la primera vez).');
+  const t = totales();
+  const nf = '"' + t.m.replace(/"/g, '') + '"#,##0.00';
+  const borde = {top: {style: 'thin', color: {argb: 'FFBBBBBB'}}, left: {style: 'thin', color: {argb: 'FFBBBBBB'}}, bottom: {style: 'thin', color: {argb: 'FFBBBBBB'}}, right: {style: 'thin', color: {argb: 'FFBBBBBB'}}};
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Cotización', {views: [{showGridLines: false}]});
+  ws.columns = [{width: 5}, {width: 16}, {width: 34}, {width: 48}, {width: 32}, {width: 10}, {width: 14}, {width: 15}];
+  ws.getCell('A1').value = 'COTIZACIÓN';
+  ws.getCell('A1').font = {size: 18, bold: true};
+  ws.getCell('A2').value = 'Fecha: ' + new Date().toLocaleDateString('es-MX');
+  if ($('#cliente').value.trim()) ws.getCell('A3').value = 'Cliente: ' + $('#cliente').value.trim();
+
+  const hr = ws.getRow(5);
+  ['#', 'Foto', 'Producto', 'Descripción', 'Link', 'Cantidad', 'Costo unit.', 'Subtotal'].forEach((h, i) => {
+    const c = hr.getCell(i + 1);
+    c.value = h;
+    c.font = {bold: true, color: {argb: 'FFFFFFFF'}};
+    c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF2F5496'}};
+    c.alignment = {horizontal: 'center', vertical: 'middle'};
+    c.border = borde;
+  });
+
+  let r = 6;
+  const primera = r;
+  filas.forEach((f, i) => {
+    const row = ws.getRow(r);
+    row.height = 72;
+    row.getCell(1).value = i + 1;
+    row.getCell(3).value = f.nombre;
+    row.getCell(3).font = {bold: true};
+    row.getCell(4).value = f.desc;
+    const lc = row.getCell(5);
+    lc.value = f.url ? {text: f.url, hyperlink: f.url} : '';
+    lc.font = {color: {argb: 'FF0563C1'}, underline: true};
+    row.getCell(6).value = f.cant;
+    const cc = row.getCell(7); cc.value = f.costo; cc.numFmt = nf;
+    const sc = row.getCell(8); sc.value = {formula: `F${r}*G${r}`, result: f.cant * f.costo}; sc.numFmt = nf;
+    for (let c = 1; c <= 8; c++) {
+      const cel = row.getCell(c);
+      cel.border = borde;
+      cel.alignment = {vertical: 'middle', wrapText: true, horizontal: (c === 1 || c === 6) ? 'center' : undefined};
+    }
+    if (f.foto && !f.externa) {
+      const id = wb.addImage({base64: f.foto, extension: 'jpeg'});
+      const s = 90 / Math.max(f.fw || 1, f.fh || 1);
+      ws.addImage(id, {tl: {col: 1.08, row: r - 1 + 0.06}, ext: {width: Math.round((f.fw || 1) * s), height: Math.round((f.fh || 1) * s)}});
+    }
+    r++;
+  });
+
+  [['Subtotal', {formula: `SUM(H${primera}:H${r - 1})`, result: t.sub}],
+   [`IVA (${t.iva}%)`, {formula: `H${r}*${t.iva / 100}`, result: t.imp}],
+   ['TOTAL', {formula: `H${r}+H${r + 1}`, result: t.tot}]].forEach(([l, v], k) => {
+    const a = ws.getCell(r + k, 7); a.value = l; a.font = {bold: true}; a.alignment = {horizontal: 'right'};
+    const b = ws.getCell(r + k, 8); b.value = v; b.numFmt = nf; b.font = {bold: true};
+  });
+
+  try {
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'cotizacion.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  } catch (e) {
+    alert('No pude crear el Excel: ' + e.message);
+  }
+}
+
+$('#btnImp').addEventListener('click', imprimir);
+$('#btnExcel').addEventListener('click', excel);
+
+let promptInstalar = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  promptInstalar = e;
+  $('#btnInstalar').style.display = '';
+});
+$('#btnInstalar').addEventListener('click', async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt();
+  await promptInstalar.userChoice;
+  promptInstalar = null;
+  $('#btnInstalar').style.display = 'none';
+});
+window.addEventListener('appinstalled', () => { $('#btnInstalar').style.display = 'none'; });
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+cargar();
+render();
+</script>
+</body>
+</html>
